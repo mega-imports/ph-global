@@ -211,12 +211,24 @@ Generate my plan
 We may earn a commission if you purchase through the following affiliate link.
 </p>
 
-<a class="btn"
-href="https://tubemagic.com/ds#aff=phglobal"
-target="_blank"
-rel="sponsored noopener">
-Explore TubeMagic Plans
-</a>
+ <a class="btn"
+   id="tubemagic-link"
+   href="https://tubemagic.com/ds#aff=phglobal"
+   target="_blank"
+   rel="sponsored noopener">
+   Explore TubeMagic Plans
+ </a>
+
+ <script>
+ const gclid = new URLSearchParams(window.location.search).get('gclid');
+
+ if (gclid) {
+   document.getElementById('tubemagic-link').href =
+     'https://tubemagic.com/ds?cid=' +
+     encodeURIComponent(gclid) +
+     '#aff=phglobal&cam=google_search';
+ }
+ </script>
 
 </section>
 
