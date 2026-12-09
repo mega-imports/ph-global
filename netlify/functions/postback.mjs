@@ -25,10 +25,10 @@ export default async function (request) {
     const target = new URL(script);
 
     const campos = [
-      "cid", "value", "currency", "id",
-      "type", "order_type", "product",
-      "time", "test"
-    ];
+  "cid", "value", "currency", "id",
+  "type", "order_type", "product",
+  "time", "test", "order_id", "billing_type"
+];
 
     target.searchParams.set("token", token);
 
