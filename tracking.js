@@ -11,7 +11,7 @@ const status = document.getElementById('tracking-status');
 let consentId = null;
 let revocationKey = null;
 
-if (gclid === 'TESTE456') {
+if (gclid === 'TESTE456' || !gclid) {
   try {
     const salvo = JSON.parse(
       localStorage.getItem(chaveConsentimento)
@@ -36,7 +36,11 @@ if (gclid === 'TESTE456') {
   link.href = base;
   link.referrerPolicy = 'no-referrer';
 
-  if (!gclid) return;
+  if (!gclid && !consentId) return;
+
+if (!gclid) {
+  document.getElementById('tracking-accept').disabled = true;
+}
 
   document.getElementById('tracking-consent').hidden = false;
 
@@ -49,7 +53,7 @@ if (gclid === 'TESTE456') {
       body: JSON.stringify({
        revocation_key: action === 'revoke' ? revocationKey : undefined,
         action: action,
-        gclid: gclid,
+        gclid: action === 'revoke' ? 'TESTE456' : gclid,
         consent_id: id
       })
     });
