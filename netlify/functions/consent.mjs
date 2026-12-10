@@ -16,9 +16,24 @@ export default async function (request) {
 
   try {
     const dados = await request.json();
+    const action = dados.action ?? "consent";
 
     if (dados.gclid !== "TESTE456") {
       return new Response("TEST ONLY", {
+        status: 400
+      });
+    }
+
+    if (!["consent", "revoke"].includes(action)) {
+      return new Response("INVALID ACTION", {
+        status: 400
+      });
+    }
+
+    if (action === "revoke" &&
+        (typeof dados.consent_id !== "string" ||
+         !/^[a-f0-9-]{36}$/i.test(dados.consent_id))) {
+      return new Response("INVALID CONSENT ID", {
         status: 400
       });
     }
@@ -31,26 +46,26 @@ export default async function (request) {
       },
       body: JSON.stringify({
         token: token,
-        action: "consent",
-        gclid: dados.gclid
+        action: action,
+        gclid: dados.gclid,
+        consent_id: dados.consent_id
       })
     });
 
     const result = await response.json();
+    const esperado = action === "revoke"
+      ? "REVOKED"
+      : "OK";
 
     if (!response.ok ||
-        result.status !== "OK" ||
+        result.status !== esperado ||
         result.test !== true) {
       return new Response("CONSENT ERROR", {
         status: 502
       });
     }
 
-    return Response.json({
-      status: "OK",
-      consent_id: result.consent_id,
-      test: true
-    });
+    return Response.json(result);
 
   } catch {
     return new Response("CONNECTION ERROR", {
