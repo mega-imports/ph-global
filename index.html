@@ -239,72 +239,132 @@ We may earn a commission if you purchase through the following affiliate link.
 </div>
 
 <script>
-const gclid = new URLSearchParams(
-  window.location.search
-).get('gclid');
+(() => {
+  const gclid = new URLSearchParams(
+    window.location.search
+  ).get('gclid');
 
-const link = document.getElementById('tubemagic-link');
-const base = 'https://tubemagic.com/ds#aff=phglobal';
-const status = document.getElementById('tracking-status');
+  const link = document.getElementById('tubemagic-link');
+  const base = 'https://tubemagic.com/ds#aff=phglobal';
+  const status = document.getElementById('tracking-status');
 
-let escolha = 0;
+  let consentId = null;
+  let escolha = 0;
+  let fila = Promise.resolve();
+  let revogacaoPendente = false;
 
-link.href = base;
-link.referrerPolicy = 'no-referrer';
+  link.href = base;
+  link.referrerPolicy = 'no-referrer';
 
-if (gclid) {
+  if (!gclid) return;
+
   document.getElementById('tracking-consent').hidden = false;
 
-  document.getElementById('tracking-accept').onclick = async function () {
+  async function enviar(action, id) {
+    const response = await fetch('/.netlify/functions/consent', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        action: action,
+        gclid: gclid,
+        consent_id: id
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || result.test !== true) {
+      throw new Error('Consent error');
+    }
+
+    return result;
+  }
+
+  async function revogar() {
+    if (!consentId) return;
+
+    revogacaoPendente = true;
+
+    const result = await enviar('revoke', consentId);
+
+    if (result.status !== 'REVOKED') {
+      throw new Error('Revocation error');
+    }
+
+    consentId = null;
+    revogacaoPendente = false;
+  }
+
+  document.getElementById('tracking-accept').onclick = function () {
     const tentativa = ++escolha;
+
     link.href = base;
     status.textContent = 'Saving preference...';
 
-    if (gclid !== 'TESTE456') {
-      status.textContent = 'Measurement unavailable.';
-      return;
-    }
-
-    try {
-      const response = await fetch('/.netlify/functions/consent', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({gclid: gclid})
-      });
-
-      const result = await response.json();
-
+    fila = fila.then(async () => {
       if (tentativa !== escolha) return;
 
-      if (!response.ok ||
-          result.status !== 'OK' ||
-          result.test !== true ||
-          !result.consent_id) {
-        throw new Error('Consent error');
+      try {
+        if (gclid !== 'TESTE456') {
+          throw new Error('Test only');
+        }
+
+        if (revogacaoPendente) {
+          await revogar();
+        }
+
+        if (!consentId) {
+          const result = await enviar('consent', null);
+
+          if (result.status !== 'OK' ||
+              !result.consent_id) {
+            throw new Error('Consent error');
+          }
+
+          consentId = result.consent_id;
+        }
+
+        if (tentativa !== escolha) return;
+
+        link.href = 'https://tubemagic.com/ds?cid=' +
+          encodeURIComponent(gclid) +
+          '#aff=phglobal&cam=google_search';
+
+        status.textContent = 'Measurement accepted.';
+
+      } catch {
+        if (tentativa !== escolha) return;
+
+        link.href = base;
+        status.textContent = 'Measurement unavailable.';
       }
-
-      link.href = 'https://tubemagic.com/ds?cid=' +
-        encodeURIComponent(gclid) +
-        '#aff=phglobal&cam=google_search';
-
-      status.textContent = 'Measurement accepted.';
-
-    } catch {
-      if (tentativa !== escolha) return;
-
-      link.href = base;
-      status.textContent = 'Measurement unavailable.';
-    }
+    });
   };
 
   document.getElementById('tracking-decline').onclick = function () {
-    escolha++;
+    const tentativa = ++escolha;
+
     link.href = base;
-    status.textContent = 'Measurement declined.';
+    status.textContent = 'Saving preference...';
+
+    fila = fila.then(async () => {
+      try {
+        await revogar();
+
+        if (tentativa === escolha) {
+          status.textContent = 'Measurement declined.';
+        }
+
+      } catch {
+        if (tentativa === escolha) {
+          status.textContent = 'Measurement stopped. Please retry withdrawal.';
+        }
+      }
+    });
   };
-}
+})();
 </script>
 
 </section>
