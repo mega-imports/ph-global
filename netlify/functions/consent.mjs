@@ -48,7 +48,8 @@ export default async function (request) {
         token: token,
         action: action,
         gclid: dados.gclid,
-        consent_id: dados.consent_id
+        consent_id: dados.consent_id,
+revocation_key: dados.revocation_key
       })
     });
 
@@ -65,7 +66,35 @@ export default async function (request) {
       });
     }
 
-    return Response.json(result);
+    if (action === "consent") {
+  if (typeof result.consent_id !== "string" ||
+      typeof result.revocation_key !== "string" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(result.revocation_key)) {
+    return new Response("CONSENT ERROR", {
+      status: 502
+    });
+  }
+
+  return Response.json({
+    status: "OK",
+    consent_id: result.consent_id,
+    revocation_key: result.revocation_key,
+    test: true
+  }, {
+    headers: {
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+return Response.json({
+  status: "REVOKED",
+  test: true
+}, {
+  headers: {
+    "Cache-Control": "no-store"
+  }
+});
 
   } catch {
     return new Response("CONNECTION ERROR", {
