@@ -248,14 +248,27 @@ We may earn a commission if you purchase through the following affiliate link.
   const base = 'https://tubemagic.com/ds#aff=phglobal';
   const status = document.getElementById('tracking-status');
 
-  const chaveConsentimento = 'phglobal_consent_test';
+  const chaveConsentimento = 'phglobal_consent_test_v2';
+
 let consentId = null;
+let revocationKey = null;
 
 if (gclid === 'TESTE456') {
   try {
-    consentId = localStorage.getItem(chaveConsentimento);
+    const salvo = JSON.parse(
+      localStorage.getItem(chaveConsentimento)
+    );
+
+    if (salvo &&
+        typeof salvo.consent_id === 'string' &&
+        typeof salvo.revocation_key === 'string' &&
+        /^[A-Za-z0-9_-]{43}$/.test(salvo.revocation_key)) {
+      consentId = salvo.consent_id;
+      revocationKey = salvo.revocation_key;
+    }
   } catch {
     consentId = null;
+    revocationKey = null;
   }
 }
   let escolha = 0;
@@ -276,6 +289,7 @@ if (gclid === 'TESTE456') {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
+       revocation_key: action === 'revoke' ? revocationKey : undefined,
         action: action,
         gclid: gclid,
         consent_id: id
@@ -303,7 +317,13 @@ if (gclid === 'TESTE456') {
     }
 
     try {
-  if (localStorage.getItem(chaveConsentimento) === consentId) {
+  const salvo = JSON.parse(
+    localStorage.getItem(chaveConsentimento)
+  );
+
+  if (salvo &&
+      salvo.consent_id === consentId &&
+      salvo.revocation_key === revocationKey) {
     localStorage.removeItem(chaveConsentimento);
   }
 } catch {
@@ -311,6 +331,7 @@ if (gclid === 'TESTE456') {
 }
 
 consentId = null;
+revocationKey = null;
 revogacaoPendente = false;
   }
 
@@ -340,12 +361,21 @@ revogacaoPendente = false;
             throw new Error('Consent error');
           }
 
-          consentId = result.consent_id;
+         if (typeof result.revocation_key !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(result.revocation_key)) {
+  throw new Error('Invalid revocation key');
+}
+
+consentId = result.consent_id;
+revocationKey = result.revocation_key;
 
 try {
   localStorage.setItem(
     chaveConsentimento,
-    consentId
+    JSON.stringify({
+      consent_id: consentId,
+      revocation_key: revocationKey
+    })
   );
 } catch {
   // Armazenamento indisponivel
