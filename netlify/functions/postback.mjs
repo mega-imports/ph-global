@@ -32,12 +32,14 @@ export default async function (request) {
 
     target.searchParams.set("token", token);
 
-    for (const campo of campos) {
-      target.searchParams.set(
-        campo,
-        url.searchParams.get(campo) || ""
-      );
-    }
+   for (const campo of campos) {
+  if (url.searchParams.has(campo)) {
+    target.searchParams.set(
+      campo,
+      url.searchParams.get(campo)
+    );
+  }
+}
 
     const response = await fetch(target, {
       method: "GET",
