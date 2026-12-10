@@ -5,7 +5,7 @@ export default async function (request) {
     });
   }
 
-  const token = process.env.POSTBACK_TOKEN;
+  const token = process.env.APPS_SCRIPT_TOKEN;
   const script = process.env.APPS_SCRIPT_URL;
 
   if (!token || !script) {
@@ -16,20 +16,29 @@ export default async function (request) {
 
   try {
     const dados = await request.json();
-    const action = dados.action ?? "consent";
+    const action = dados.action;
 
-    if (dados.gclid !== "TESTE456") {
-      return new Response("TEST ONLY", {
-        status: 400
-      });
-    }
+    if (typeof dados.gclid !== "string" ||
+    !/^[A-Za-z0-9_-]{1,256}$/.test(dados.gclid)) {
+  return new Response("INVALID DATA", {
+    status: 400
+  });
+}
+
+const teste = dados.gclid === "TESTE456";
 
     if (!["consent", "revoke"].includes(action)) {
       return new Response("INVALID ACTION", {
         status: 400
       });
     }
-
+if (action === "revoke" &&
+    (typeof dados.revocation_key !== "string" ||
+     !/^[A-Za-z0-9_-]{43}$/.test(dados.revocation_key))) {
+  return new Response("INVALID KEY", {
+    status: 400
+  });
+}
     if (action === "revoke" &&
         (typeof dados.consent_id !== "string" ||
          !/^[a-f0-9-]{36}$/i.test(dados.consent_id))) {
@@ -60,7 +69,7 @@ revocation_key: dados.revocation_key
 
     if (!response.ok ||
         result.status !== esperado ||
-        result.test !== true) {
+        result.test !== teste) {
       return new Response("CONSENT ERROR", {
         status: 502
       });
@@ -79,7 +88,7 @@ revocation_key: dados.revocation_key
     status: "OK",
     consent_id: result.consent_id,
     revocation_key: result.revocation_key,
-    test: true
+    test: teste
   }, {
     headers: {
       "Cache-Control": "no-store"
@@ -89,7 +98,7 @@ revocation_key: dados.revocation_key
 
 return Response.json({
   status: "REVOKED",
-  test: true
+  test: teste
 }, {
   headers: {
     "Cache-Control": "no-store"
