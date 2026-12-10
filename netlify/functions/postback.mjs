@@ -1,9 +1,10 @@
 export default async function (request) {
   const url = new URL(request.url);
   const token = process.env.POSTBACK_TOKEN;
-  const script = process.env.APPS_SCRIPT_URL;
+const tokenInterno = process.env.APPS_SCRIPT_TOKEN;
+const script = process.env.APPS_SCRIPT_URL;
 
-  if (!token || !script) {
+if (!token || !tokenInterno || !script) {
     return new Response("CONFIG ERROR", {
       status: 503
     });
@@ -22,29 +23,31 @@ export default async function (request) {
   }
 
   try {
-    const target = new URL(script);
-
     const campos = [
   "cid", "value", "currency", "id",
   "type", "order_type", "product",
   "time", "test", "order_id", "billing_type"
 ];
 
-    target.searchParams.set("token", token);
+const dados = {
+  action: "postback",
+  token: tokenInterno
+};
 
-   for (const campo of campos) {
+for (const campo of campos) {
   if (url.searchParams.has(campo)) {
-    target.searchParams.set(
-      campo,
-      url.searchParams.get(campo)
-    );
+    dados[campo] = url.searchParams.get(campo);
   }
 }
 
-    const response = await fetch(target, {
-      method: "GET",
-      redirect: "follow"
-    });
+const response = await fetch(script, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify(dados),
+  redirect: "follow"
+});
 
     const result = (await response.text()).trim();
 
