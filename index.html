@@ -245,6 +245,9 @@ const gclid = new URLSearchParams(
 
 const link = document.getElementById('tubemagic-link');
 const base = 'https://tubemagic.com/ds#aff=phglobal';
+const status = document.getElementById('tracking-status');
+
+let escolha = 0;
 
 link.href = base;
 link.referrerPolicy = 'no-referrer';
@@ -252,20 +255,54 @@ link.referrerPolicy = 'no-referrer';
 if (gclid) {
   document.getElementById('tracking-consent').hidden = false;
 
-  document.getElementById('tracking-accept').onclick = function () {
-    link.href = 'https://tubemagic.com/ds?cid=' +
-      encodeURIComponent(gclid) +
-      '#aff=phglobal&cam=google_search';
+  document.getElementById('tracking-accept').onclick = async function () {
+    const tentativa = ++escolha;
+    link.href = base;
+    status.textContent = 'Saving preference...';
 
-    document.getElementById('tracking-status').textContent =
-      'Measurement accepted.';
+    if (gclid !== 'TESTE456') {
+      status.textContent = 'Measurement unavailable.';
+      return;
+    }
+
+    try {
+      const response = await fetch('/.netlify/functions/consent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({gclid: gclid})
+      });
+
+      const result = await response.json();
+
+      if (tentativa !== escolha) return;
+
+      if (!response.ok ||
+          result.status !== 'OK' ||
+          result.test !== true ||
+          !result.consent_id) {
+        throw new Error('Consent error');
+      }
+
+      link.href = 'https://tubemagic.com/ds?cid=' +
+        encodeURIComponent(gclid) +
+        '#aff=phglobal&cam=google_search';
+
+      status.textContent = 'Measurement accepted.';
+
+    } catch {
+      if (tentativa !== escolha) return;
+
+      link.href = base;
+      status.textContent = 'Measurement unavailable.';
+    }
   };
 
   document.getElementById('tracking-decline').onclick = function () {
+    escolha++;
     link.href = base;
-
-    document.getElementById('tracking-status').textContent =
-      'Measurement declined.';
+    status.textContent = 'Measurement declined.';
   };
 }
 </script>
