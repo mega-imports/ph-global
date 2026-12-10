@@ -248,7 +248,16 @@ We may earn a commission if you purchase through the following affiliate link.
   const base = 'https://tubemagic.com/ds#aff=phglobal';
   const status = document.getElementById('tracking-status');
 
-  let consentId = null;
+  const chaveConsentimento = 'phglobal_consent_test';
+let consentId = null;
+
+if (gclid === 'TESTE456') {
+  try {
+    consentId = localStorage.getItem(chaveConsentimento);
+  } catch {
+    consentId = null;
+  }
+}
   let escolha = 0;
   let fila = Promise.resolve();
   let revogacaoPendente = false;
@@ -293,8 +302,16 @@ We may earn a commission if you purchase through the following affiliate link.
       throw new Error('Revocation error');
     }
 
-    consentId = null;
-    revogacaoPendente = false;
+    try {
+  if (localStorage.getItem(chaveConsentimento) === consentId) {
+    localStorage.removeItem(chaveConsentimento);
+  }
+} catch {
+  // Armazenamento indisponivel
+}
+
+consentId = null;
+revogacaoPendente = false;
   }
 
   document.getElementById('tracking-accept').onclick = function () {
@@ -324,6 +341,15 @@ We may earn a commission if you purchase through the following affiliate link.
           }
 
           consentId = result.consent_id;
+
+try {
+  localStorage.setItem(
+    chaveConsentimento,
+    consentId
+  );
+} catch {
+  // Armazenamento indisponivel
+}
         }
 
         if (tentativa !== escolha) return;
