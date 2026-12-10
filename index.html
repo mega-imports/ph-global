@@ -219,16 +219,56 @@ We may earn a commission if you purchase through the following affiliate link.
    Explore TubeMagic Plans
  </a>
 
- <script>
- const gclid = new URLSearchParams(window.location.search).get('gclid');
+ <div id="tracking-consent" hidden>
+  <p>
+    Allow PH Global to share your ad click ID
+    and purchase information with TubeMagic,
+    Digistore24 and Google Ads to measure
+    advertising performance?
+  </p>
 
- if (gclid) {
-   document.getElementById('tubemagic-link').href =
-     'https://tubemagic.com/ds?cid=' +
-     encodeURIComponent(gclid) +
-     '#aff=phglobal&cam=google_search';
- }
- </script>
+  <button type="button" id="tracking-accept">
+    Accept measurement
+  </button>
+
+  <button type="button" id="tracking-decline">
+    Decline measurement
+  </button>
+
+  <p id="tracking-status" aria-live="polite"></p>
+</div>
+
+<script>
+const gclid = new URLSearchParams(
+  window.location.search
+).get('gclid');
+
+const link = document.getElementById('tubemagic-link');
+const base = 'https://tubemagic.com/ds#aff=phglobal';
+
+link.href = base;
+link.referrerPolicy = 'no-referrer';
+
+if (gclid) {
+  document.getElementById('tracking-consent').hidden = false;
+
+  document.getElementById('tracking-accept').onclick = function () {
+    link.href = 'https://tubemagic.com/ds?cid=' +
+      encodeURIComponent(gclid) +
+      '#aff=phglobal&cam=google_search';
+
+    document.getElementById('tracking-status').textContent =
+      'Measurement accepted.';
+  };
+
+  document.getElementById('tracking-decline').onclick = function () {
+    link.href = base;
+
+    document.getElementById('tracking-status').textContent =
+      'Measurement declined.';
+  };
+}
+</script>
 
 </section>
 
