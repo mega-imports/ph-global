@@ -212,7 +212,7 @@ We may earn a commission if you purchase through the following affiliate link.
 </p>
 
  <a class="btn"
-   id="tubemagic-link"
+   id="affiliate-link"
    href="https://tubemagic.com/ds#aff=phglobal"
    target="_blank"
    rel="sponsored noopener">
@@ -244,10 +244,9 @@ We may earn a commission if you purchase through the following affiliate link.
     window.location.search
   ).get('gclid');
 
-  const link = document.getElementById('tubemagic-link');
-  const base = 'https://tubemagic.com/ds#aff=phglobal';
-  const status = document.getElementById('tracking-status');
-
+ const link = document.getElementById('affiliate-link');
+const base = link.getAttribute('href');
+const status = document.getElementById('tracking-status');
   const chaveConsentimento = 'phglobal_consent_test_v2';
 
 let consentId = null;
@@ -384,9 +383,19 @@ try {
 
         if (tentativa !== escolha) return;
 
-        link.href = 'https://tubemagic.com/ds?cid=' +
-          encodeURIComponent(consentId) +
-          '#aff=phglobal&cam=google_search';
+        const destino = new URL(base);
+
+destino.searchParams.set('cid', consentId);
+
+const parametros = new URLSearchParams(
+  destino.hash.slice(1)
+);
+
+parametros.set('cam', 'google_search');
+
+destino.hash = parametros.toString();
+
+link.href = destino.toString();
 
         status.textContent = 'Measurement accepted.';
 
