@@ -1,195 +1,244 @@
 (() => {
-  const gclid = new URLSearchParams(
+  const valorGclid = new URLSearchParams(
     window.location.search
   ).get('gclid');
 
- const link = document.getElementById('affiliate-link');
-const base = link.getAttribute('href');
-const status = document.getElementById('tracking-status');
-  const chaveConsentimento = 'phglobal_consent_test_v2';
+  const gclid = valorGclid &&
+    /^[A-Za-z0-9_-]{1,256}$/.test(valorGclid)
+    ? valorGclid : null;
 
-let consentId = null;
-let revocationKey = null;
+  const link = document.getElementById('affiliate-link');
+  const status = document.getElementById('tracking-status');
+  const aceitar = document.getElementById('tracking-accept');
+  const recusar = document.getElementById('tracking-decline');
+  const painel = document.getElementById('tracking-consent');
 
-if (gclid === 'TESTE456' || !gclid) {
-  try {
-    const salvo = JSON.parse(
-      localStorage.getItem(chaveConsentimento)
-    );
+  if (!link || !status || !aceitar || !recusar || !painel) return;
 
-    if (salvo &&
-        typeof salvo.consent_id === 'string' &&
-        typeof salvo.revocation_key === 'string' &&
-        /^[A-Za-z0-9_-]{43}$/.test(salvo.revocation_key)) {
-      consentId = salvo.consent_id;
-      revocationKey = salvo.revocation_key;
-    }
-  } catch {
-    consentId = null;
-    revocationKey = null;
-  }
-}
-  let escolha = 0;
-  let fila = Promise.resolve();
-  let revogacaoPendente = false;
+  const base = link.getAttribute('href');
+  const chaveTeste = 'phglobal_consent_test_v2';
+  const chaveReal = 'phglobal_consent_live_v1';
 
   link.href = base;
   link.referrerPolicy = 'no-referrer';
 
-  if (!gclid && !consentId) return;
+  function ler(chave) {
+    const salvo = JSON.parse(localStorage.getItem(chave));
 
-if (!gclid) {
-  document.getElementById('tracking-accept').disabled = true;
-}
+    if (!salvo) return null;
 
-  document.getElementById('tracking-consent').hidden = false;
+    const registro = {
+      consent_id: salvo.consent_id,
+      revocation_key: salvo.revocation_key,
+      gclid: salvo.gclid ||
+        (chave === chaveTeste ? 'TESTE456' : null)
+    };
 
-  async function enviar(action, id) {
+    if (
+      typeof registro.consent_id !== 'string' ||
+      !/^[a-f0-9-]{36}$/i.test(registro.consent_id) ||
+      typeof registro.revocation_key !== 'string' ||
+      !/^[A-Za-z0-9_-]{43}$/.test(registro.revocation_key) ||
+      typeof registro.gclid !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,256}$/.test(registro.gclid) ||
+      (registro.gclid === 'TESTE456') !== (chave === chaveTeste)
+    ) {
+      throw new Error('Invalid stored consent');
+    }
+
+    return registro;
+  }
+
+  let chave = gclid === 'TESTE456'
+    ? chaveTeste : chaveReal;
+
+  try {
+    if (!gclid && !ler(chaveReal) && ler(chaveTeste)) {
+      chave = chaveTeste;
+    }
+
+    if (!gclid && !ler(chave)) return;
+
+  } catch {
+    status.textContent = 'Measurement unavailable.';
+  }
+
+  painel.hidden = false;
+  aceitar.disabled = !gclid;
+
+  let escolha = 0;
+  let fila = Promise.resolve();
+  let registroLocal = null;
+
+  async function enviar(action, registro) {
+    const identificador = action === 'revoke'
+      ? registro.gclid : gclid;
+
     const response = await fetch('/.netlify/functions/consent', {
       method: 'POST',
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-       revocation_key: action === 'revoke' ? revocationKey : undefined,
         action: action,
-        gclid: action === 'revoke' ? 'TESTE456' : gclid,
-        consent_id: id
+        gclid: identificador,
+        consent_id: registro?.consent_id,
+        revocation_key: registro?.revocation_key
       })
     });
 
     const result = await response.json();
 
-    if (!response.ok || result.test !== true) {
+    if (!response.ok ||
+        result.test !== (identificador === 'TESTE456')) {
       throw new Error('Consent error');
     }
 
     return result;
   }
 
-  async function revogar() {
-    if (!consentId) return;
+  async function retirar(registro) {
+    if (!registro) return;
 
-    revogacaoPendente = true;
-
-    const result = await enviar('revoke', consentId);
+    const result = await enviar('revoke', registro);
 
     if (result.status !== 'REVOKED') {
       throw new Error('Revocation error');
     }
 
-    try {
-  const salvo = JSON.parse(
-    localStorage.getItem(chaveConsentimento)
-  );
+    if (registroLocal?.consent_id === registro.consent_id) {
+      registroLocal = null;
+    }
 
-  if (salvo &&
-      salvo.consent_id === consentId &&
-      salvo.revocation_key === revocationKey) {
-    localStorage.removeItem(chaveConsentimento);
-  }
-} catch {
-  // Armazenamento indisponivel
-}
+    const salvo = ler(chave);
 
-consentId = null;
-revocationKey = null;
-revogacaoPendente = false;
+    if (salvo?.consent_id === registro.consent_id) {
+      localStorage.removeItem(chave);
+    }
   }
 
-  document.getElementById('tracking-accept').onclick = function () {
+  async function revogar() {
+    await retirar(registroLocal);
+    await retirar(ler(chave));
+  }
+
+  function executar(tarefa) {
+    if (navigator.locks?.request) {
+      return navigator.locks.request(
+        'phglobal-consent-' + chave,
+        tarefa
+      );
+    }
+
+    return tarefa();
+  }
+
+  aceitar.onclick = function () {
     const tentativa = ++escolha;
 
     link.href = base;
     status.textContent = 'Saving preference...';
 
-    fila = fila.then(async () => {
-      if (tentativa !== escolha) return;
+    fila = fila.catch(() => {}).then(() =>
+      executar(async () => {
+        if (tentativa !== escolha || !gclid) return;
 
-      try {
-        if (gclid !== 'TESTE456') {
-          throw new Error('Test only');
-        }
-
-        if (revogacaoPendente) {
+        try {
           await revogar();
-        }
 
-        if (!consentId) {
+          if (tentativa !== escolha) return;
+
+          localStorage.setItem(chave + '_probe', '1');
+          localStorage.removeItem(chave + '_probe');
+
           const result = await enviar('consent', null);
 
           if (result.status !== 'OK' ||
-              !result.consent_id) {
-            throw new Error('Consent error');
+              typeof result.consent_id !== 'string' ||
+              !/^[a-f0-9-]{36}$/i.test(result.consent_id) ||
+              typeof result.revocation_key !== 'string' ||
+              !/^[A-Za-z0-9_-]{43}$/.test(result.revocation_key)) {
+            throw new Error('Invalid consent');
           }
 
-         if (typeof result.revocation_key !== 'string' ||
-    !/^[A-Za-z0-9_-]{43}$/.test(result.revocation_key)) {
-  throw new Error('Invalid revocation key');
-}
+          registroLocal = {
+            consent_id: result.consent_id,
+            revocation_key: result.revocation_key,
+            gclid: gclid
+          };
 
-consentId = result.consent_id;
-revocationKey = result.revocation_key;
+          try {
+            localStorage.setItem(
+              chave,
+              JSON.stringify(registroLocal)
+            );
+          } catch {
+            await retirar(registroLocal);
+            throw new Error('Storage unavailable');
+          }
 
-try {
-  localStorage.setItem(
-    chaveConsentimento,
-    JSON.stringify({
-      consent_id: consentId,
-      revocation_key: revocationKey
-    })
-  );
-} catch {
-  // Armazenamento indisponivel
-}
+          if (tentativa !== escolha) {
+            await revogar();
+            return;
+          }
+
+          const destino = new URL(base);
+
+          destino.searchParams.set(
+            'cid',
+            registroLocal.consent_id
+          );
+
+          const parametros = new URLSearchParams(
+            destino.hash.slice(1)
+          );
+
+          parametros.set('cam', 'google_search');
+          destino.hash = parametros.toString();
+
+          link.href = destino.toString();
+          status.textContent = 'Measurement accepted.';
+
+        } catch {
+          if (tentativa !== escolha) return;
+
+          link.href = base;
+          status.textContent = 'Measurement unavailable. Please retry.';
         }
-
-        if (tentativa !== escolha) return;
-
-        const destino = new URL(base);
-
-destino.searchParams.set('cid', consentId);
-
-const parametros = new URLSearchParams(
-  destino.hash.slice(1)
-);
-
-parametros.set('cam', 'google_search');
-
-destino.hash = parametros.toString();
-
-link.href = destino.toString();
-
-        status.textContent = 'Measurement accepted.';
-
-      } catch {
-        if (tentativa !== escolha) return;
-
-        link.href = base;
-        status.textContent = 'Measurement unavailable.';
-      }
-    });
+      })
+    );
   };
 
-  document.getElementById('tracking-decline').onclick = function () {
+  recusar.onclick = function () {
     const tentativa = ++escolha;
 
     link.href = base;
     status.textContent = 'Saving preference...';
 
-    fila = fila.then(async () => {
-      try {
-        await revogar();
+    fila = fila.catch(() => {}).then(() =>
+      executar(async () => {
+        try {
+          await revogar();
 
-        if (tentativa === escolha) {
-          status.textContent = 'Measurement declined.';
-        }
+          if (tentativa === escolha) {
+            status.textContent = 'Measurement declined.';
+          }
 
-      } catch {
-        if (tentativa === escolha) {
-          status.textContent = 'Measurement stopped. Please retry withdrawal.';
+        } catch {
+          if (tentativa === escolha) {
+            status.textContent =
+              'Measurement stopped locally. Please retry withdrawal.';
+          }
         }
-      }
-    });
+      })
+    );
   };
+
+  window.addEventListener('storage', function (evento) {
+    if (evento.key === chave || evento.key === null) {
+      link.href = base;
+      status.textContent = 'Measurement preference changed.';
+    }
+  });
 })();

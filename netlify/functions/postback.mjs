@@ -51,13 +51,17 @@ const response = await fetch(script, {
 
     const result = (await response.text()).trim();
 
-    if (response.ok &&
-        ["OK", "TEST OK", "DUPLICATE", "IGNORED"]
-        .includes(result)) {
-      return new Response(result, {
-        status: 200
-      });
-    }
+    const teste = url.searchParams.get("test") === "1";
+
+const aceitos = teste
+  ? ["TEST OK"]
+  : ["OK", "DUPLICATE", "IGNORED", "NO CONSENT"];
+
+if (response.ok && aceitos.includes(result)) {
+  return new Response(result, {
+    status: 200
+  });
+}
 
     return new Response("UPSTREAM ERROR", {
       status: 502
